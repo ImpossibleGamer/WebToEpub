@@ -1,3 +1,7 @@
+# Removed from the Google Chrome extension Store
+
+Read more here:  <a href="https://github.com/dteviot/WebToEpub/issues/3172">#3172</a>
+
 <!-- Improved compatibility of back to top link: See: https://github.com/othneildrew/Best-README-Template/pull/73 -->
 
 <a id="readme-top"></a>
@@ -535,7 +539,6 @@ WebToEpub is a browser extension for Firefox and Chrome that converts web novels
     <li>wanderertl130.id</li>
     <li>wanderinginn.com</li>
     <li>watashiwasugoidesu.com</li>
-    <li>wattpad.com</li>
     <li>wetriedtls.com</li>
     <li>webnovel.com</li>
     <li>webnovel.live</li>
@@ -803,6 +806,7 @@ Don't forget to give the project a star! Thanks again!
     <li>kuwoyuki</li>
     <li>Lej77</li>
     <li>Leone Jacob Sunil (ImLJS)</li>
+    <li>luoojason</li>
     <li>ltmerletti</li>
     <li>ltsKbrc</li>
     <li>LucasFreitaslpf1</li>
