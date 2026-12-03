@@ -489,6 +489,7 @@ class Library { // eslint-disable-line no-unused-vars
         LibRenderString += "<div class='LibDivRenderWraper'>";
         document.getElementById("LibShowCompactViewRow").hidden = !ShowAdvancedOptions;
         document.getElementById("LibDownloadEpubAfterUpdateRow").hidden = !ShowAdvancedOptions;
+        document.getElementById("LibRefreshInformationPageRow").hidden = !ShowAdvancedOptions;
         if (ShowAdvancedOptions) {
             LibTemplateMergeUploadButton = document.getElementById("LibTemplateMergeUploadButton").innerHTML;
             LibTemplateEditMetadataButton = document.getElementById("LibTemplateEditMetadataButton").innerHTML;

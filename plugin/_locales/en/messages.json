@@ -19,6 +19,10 @@
 		"message": "Download Epubs after new Chapter got added automatically.",
 		"description": "Label for checkbox to Download Epubs after update"
 	},
+	"__MSG_label_Lib_Refresh_Information_Page__": {
+		"message": "When updating a Library EPUB, also refresh its Information page, stylesheet and CSS images (even if no chapters are selected)",
+		"description": "Label for checkbox. Re-fetches the Information page and updates the stylesheet (default and parser specific) with its CSS images in the Library EPUB."
+	},
 	"__MSG_label_Lib_Warning_In_Progress___": {
 		"message": "In Progress....",
 		"description": "Label for Library loading in local storage in progress"
