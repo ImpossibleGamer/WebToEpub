@@ -157,6 +157,12 @@ var main = (function() {
     async function fetchContentAndPackEpub() {
         util.resetSleepController();
         let libclick = this;
+
+        if (parser == null) {
+            ErrorLog.showErrorMessage(UIText.Error.noPageLoaded);
+            return;
+        }
+
         let metaInfo = metaInfoFromControls();
         if (document.getElementById("noAdditionalMetadataCheckbox").checked == true
             && initialMetaInfo != null) {
@@ -173,6 +179,15 @@ var main = (function() {
         }
 
         ChapterUrlsUI.limitNumOfChapterS(userPreferences.maxChaptersPerEpub.value);
+
+        if (parser.requiresChapterSelection()) {
+            let pages = [...parser.getPagesToFetch().values()];
+            if (!pages.some(c => c.isIncludeable)) {
+                ErrorLog.showErrorMessage(0 < pages.length ? UIText.Error.noChaptersSelected : UIText.Error.noChaptersFound);
+                return;
+            }
+        }
+
         // warn before re-adding downloaded chapters to an existing Library story (Add to Library only, not batch runs)
         if (("yes" == libclick.dataset.libclick)
             && !libclick.dataset.libsuppressErrorLog
@@ -188,14 +203,23 @@ var main = (function() {
         window.workInProgress = true;
         main.getPackEpubButton().disabled = true;
         replaceLibAddToLibrary();
-        parser.onStartCollecting();
-        await parser.fetchContent();
-        let content = await packEpub(metaInfo);
-        // Enable button here.  If user cancels save dialog
-        // the promise never returns
-        window.workInProgress = false;
-        main.getPackEpubButton().disabled = false;
-        replaceLibAddToLibrary();
+        let content;
+        try {
+            parser.onStartCollecting();
+            await parser.fetchContent();
+            if (parser.requiresChapterSelection() && !hasPackableWebPage()) {
+                util.resetSleepController();
+                ErrorLog.showErrorMessage(UIText.Error.noChaptersFetched);
+                return;
+            }
+            content = await packEpub(metaInfo);
+        } finally {
+            // Enable button here.  If user cancels save dialog
+            // the promise never returns
+            window.workInProgress = false;
+            main.getPackEpubButton().disabled = false;
+            replaceLibAddToLibrary();
+        }
         let overwriteExisting = userPreferences.overwriteExistingEpub.value;
         let backgroundDownload = userPreferences.noDownloadPopup.value;
         let fileName = Download.CustomFilename();
@@ -225,6 +249,10 @@ var main = (function() {
             replaceLibAddToLibrary();
             ErrorLog.showErrorMessage(err);
         }
+    }
+
+    function hasPackableWebPage() {
+        return [...parser.getPagesToFetch().values()].some(p => parser.isWebPagePackable(p));
     }
 
     function replaceLibAddToLibrary() {

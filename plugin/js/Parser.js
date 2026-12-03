@@ -73,7 +73,11 @@ class Parser {
     getPagesToFetch() {
         return this.state.webPages;
     }
-    
+
+    requiresChapterSelection() {
+        return true;
+    }
+
     //Use this option if the parser isn't sending the correct HTTP header
     isCustomError(response) {  // eslint-disable-line no-unused-vars
         return false;

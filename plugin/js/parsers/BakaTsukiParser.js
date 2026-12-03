@@ -46,6 +46,10 @@ class BakaTsukiParser extends Parser {
         parserFactory.reregister("baka-tsuki.org", () => new BakaTsukiParser(new BakaTsukiImageCollector()));      
     }
 
+    requiresChapterSelection() {
+        return false;
+    }
+
     rebuildImagesToFetch() {
         // needed with Baka-Tsuki, in case user hits "Build EPUB" a second time
         this.imageCollector.reset();

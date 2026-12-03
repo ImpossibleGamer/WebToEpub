@@ -782,6 +782,18 @@
 		"message": "No chapters found.",
 		"description": "Warning message.  Developer has clicked 'Fetch Chapters' when there are none."
 	},
+	"noPageLoaded": {
+		"message": "No page is loaded. Enter the URL of a novel page and click 'Load and Analyse' first.",
+		"description": "Warning message when Pack EPUB / Add to Library is clicked before a page was loaded."
+	},
+	"noChaptersSelected": {
+		"message": "No chapters are selected to download. Select at least one chapter and try again.",
+		"description": "Warning message when Pack EPUB / Add to Library is clicked with no chapters selected."
+	},
+	"noChaptersFetched": {
+		"message": "No chapter content was downloaded, so no EPUB was created.",
+		"description": "Warning message when every selected chapter failed to download or the download was paused before any chapter finished."
+	},
 	"noImagesFound": {
 		"message": "No images found.",
 		"description": "Warning message.  Developer has clicked 'Fetch Images' when there are none."
