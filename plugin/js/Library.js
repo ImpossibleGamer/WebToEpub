@@ -55,7 +55,7 @@ class Library { // eslint-disable-line no-unused-vars
 
     static LibHighestFileNumber(Content, Regex, String) {
         let array = Content.map(a => a = a.filename).filter(a => a.match(Regex)).map(a => a = parseInt(a.substring(String.length, String.length + 4)));
-        return Math.max(...array);
+        return Math.max(-1, ...array);
     }
 
     // helpers for chapter replacement, image dedup and the existing-story check
@@ -200,6 +200,10 @@ class Library { // eslint-disable-line no-unused-vars
         let AddEpubContentText = await AddEpubContent.filter( a => a.filename == "OEBPS/content.opf")[0].getData(new zip.TextWriter());
         let AddEpubTocText = await AddEpubContent.filter( a => a.filename == "OEBPS/toc.ncx")[0].getData(new zip.TextWriter());
 
+        let AddEpubCssFile = AddEpubContent.filter(a => a.filename == "OEBPS/Styles/stylesheet.css")[0];
+        let NewCssText = AddEpubCssFile ? await AddEpubCssFile.getData(new zip.TextWriter()) : "";
+        let NewCssImageNames = Library.LibGetImagesReferencedByCss(NewCssText);
+
         let regex1, regex2, regex3, regex4, string1, string2, string3, string4;
         // eslint-disable-next-line
         while ((AddEpubTextFile = AddEpubTextFolder.filter(a => a.filename.match(new RegExp("^OEBPS/Text/" + ("0000"+TextnumberAddEpub).slice(-4)+".+\.xhtml")))).length != 0) {
@@ -213,6 +217,10 @@ class Library { // eslint-disable-line no-unused-vars
                 AddEpubImageFile = AddEpubImageFile[0];
                 let ImagenumberAddEpub = parseInt(AddEpubImageFile.filename.substring(13, 17));
                 if (AddEpubTextFilestring.search(AddEpubImageFile.filename.replace("OEBPS/", ""))==-1) {
+                    if (NewCssImageNames.has(AddEpubImageFile.filename)) {
+                        ImagenumberAddEpubIndex++;
+                        continue;
+                    }
                     break;
                 }
                 //reuse a byte-identical image already in the old EPUB instead of adding a copy
@@ -342,6 +350,14 @@ class Library { // eslint-disable-line no-unused-vars
         let content = await MergedEpubZip.close();
         Library.LibHandleUpdate(-1, content, await Library.LibGetFromStorage("LibStoryURL" + LibidURL), await Library.LibGetFromStorage("LibFilename" + LibidURL), LibidURL, NewChapter, ReplacedChapter);
         return content;
+    }
+
+    static LibGetImagesReferencedByCss(cssText) {
+        let names = new Set();
+        for (let match of (cssText ?? "").matchAll(/\.\.\/Images\/([^"')\s]+)/g)) {
+            names.add("OEBPS/Images/" + match[1]);
+        }
+        return names;
     }
 
     static LibManipulateContentFromTO(ContentFrom = "", ContentTo = "", regexFrom1 = "", stringTo1 = "", regexFrom2 = "", stringTo2 = "", regexFrom3 = "", stringTo3 = "", regexFrom4 = "", stringTo4 = "") {
