@@ -13,7 +13,7 @@ class Library { // eslint-disable-line no-unused-vars
         Library.userPreferences = userPreferences;
     }
     
-    async LibAddToLibrary(AddEpub, fileName, startingUrlInput, overwriteExisting, backgroundDownload) {
+    async LibAddToLibrary(AddEpub, fileName, startingUrlInput, overwriteExisting, backgroundDownload, refreshInformation = false) {
         Library.LibShowLoadingText();
         Library.userPreferences.readingList.addEpub(document.getElementById("startingUrlInput").value);
         let CurrentLibStoryIds = await Library.LibGetStorageIDs();
@@ -36,7 +36,7 @@ class Library { // eslint-disable-line no-unused-vars
         }
 
         let PreviousEpubBase64 = await Library.LibGetFromStorage("LibEpub" + LibidURL);
-        let MergedEpub = await Library.LibMergeEpub(PreviousEpubBase64, AddEpub, LibidURL, Library.userPreferences.replaceChaptersInLibraryEpub.value);
+        let MergedEpub = await Library.LibMergeEpub(PreviousEpubBase64, AddEpub, LibidURL, Library.userPreferences.replaceChaptersInLibraryEpub.value, refreshInformation);
         if (document.getElementById("LibDownloadEpubAfterUpdateCheckbox").checked) {
             chrome.storage.local.set({
                 ["LibNewChapterCount" + LibidURL]: "-1",
@@ -116,7 +116,7 @@ class Library { // eslint-disable-line no-unused-vars
         Library.AppendHtmlInDiv("<span class=\"replacedChapterWraper\">" + html + "</span>", document.getElementById("LibReplacedChapterCount" + libepubid), "replacedChapterWraper");
     }
 
-    static async LibMergeEpub(PreviousEpubBase64, AddEpubBlob, LibidURL, replaceExisting = false) {
+    static async LibMergeEpub(PreviousEpubBase64, AddEpubBlob, LibidURL, replaceExisting = false, refreshInformation = false) {
         Library.LibShowLoadingText();
 
         let PreviousEpubReader = await new zip.Data64URIReader(PreviousEpubBase64);
@@ -151,6 +151,32 @@ class Library { // eslint-disable-line no-unused-vars
                 }
             }
         }
+
+        let AddEpubCssFile = AddEpubContent.filter(a => a.filename == "OEBPS/Styles/stylesheet.css")[0];
+        let NewCssText = AddEpubCssFile ? await AddEpubCssFile.getData(new zip.TextWriter()) : "";
+        let NewCssImageNames = Library.LibGetImagesReferencedByCss(NewCssText);
+
+        let Refresh = null;
+        let NewCssImages = [];
+        if (refreshInformation) {
+            Refresh = await Library.LibPrepareInformationRefresh(PreviousEpubContent, AddEpubContent, NewCssText);
+        }
+        if (Refresh != null) {
+            // old Information page and stylesheet are not copied, the new ones are written at the end
+            ReplacedOldFiles.add(Library.LibInformationFile);
+            ReplacedOldFiles.add(Library.LibStyleSheetFile);
+            for (let file of AddEpubContent.filter(a => NewCssImageNames.has(a.filename))) {
+                let blob = await file.getData(new zip.BlobWriter());
+                NewCssImages.push({ filename: file.filename, blob: blob, hash: await Library.LibSha256Hex(blob) });
+            }
+            // old stylesheet images that are no longer used anywhere are dropped (not copied)
+            let Obsolete = await Library.LibFindObsoleteCssImages(PreviousEpubContent, Refresh.oldCssText, NewCssImages);
+            for (let filename of Obsolete) {
+                ReplacedOldFiles.add(filename);
+            }
+            Refresh.obsolete = Obsolete;
+        }
+
         let OldImageHashes = new Map();         // SHA-256 -> old image file name (first occurrence)
         let OldImageHashedSizes = new Set();    // sizes of old images that were hashed
         let NewImageSizes = new Set(AddEpubContent.filter(a => a.filename.startsWith("OEBPS/Images/")).map(a => a.uncompressedSize));
@@ -200,9 +226,31 @@ class Library { // eslint-disable-line no-unused-vars
         let AddEpubContentText = await AddEpubContent.filter( a => a.filename == "OEBPS/content.opf")[0].getData(new zip.TextWriter());
         let AddEpubTocText = await AddEpubContent.filter( a => a.filename == "OEBPS/toc.ncx")[0].getData(new zip.TextWriter());
 
-        let AddEpubCssFile = AddEpubContent.filter(a => a.filename == "OEBPS/Styles/stylesheet.css")[0];
-        let NewCssText = AddEpubCssFile ? await AddEpubCssFile.getData(new zip.TextWriter()) : "";
-        let NewCssImageNames = Library.LibGetImagesReferencedByCss(NewCssText);
+        let FinalCssText = null;
+        if (Refresh != null) {
+            for (let filename of Refresh.obsolete) {
+                PreviousEpubContentText = Library.LibRemoveImageFromOpf(PreviousEpubContentText, filename);
+            }
+            let CssRewrites = new Map();
+            for (let image of NewCssImages) {
+                let target = OldImageHashes.get(image.hash);   // byte-identical image already in the EPUB
+                if (target == null) {
+                    let number = ("0000" + ImagenumberPreviousEpub).slice(-4);
+                    target = image.filename.replace(/Images\/\d{4}/, "Images/" + number);
+                    MergedEpubZip.add(target, new zip.BlobReader(image.blob));
+                    PreviousEpubContentText = Library.LibAddImageToOpf(AddEpubContentText, PreviousEpubContentText, image.filename, number);
+                    OldImageHashes.set(image.hash, target);
+                    OldImageHashedSizes.add(image.blob.size);
+                    ++ImagenumberPreviousEpub;
+                }
+                CssRewrites.set("../" + image.filename.slice(6), "../" + target.slice(6));
+            }
+            FinalCssText = Refresh.cssText;
+            if (0 < CssRewrites.size) {
+                let pattern = new RegExp([...CssRewrites.keys()].map(k => k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|"), "g");
+                FinalCssText = FinalCssText.replace(pattern, m => CssRewrites.get(m));
+            }
+        }
 
         let regex1, regex2, regex3, regex4, string1, string2, string3, string4;
         // eslint-disable-next-line
@@ -342,6 +390,12 @@ class Library { // eslint-disable-line no-unused-vars
             TextnumberAddEpub++;
             NewChapter++;
         }
+
+        if (Refresh != null) {
+            MergedEpubZip.add(Library.LibInformationFile, new zip.TextReader(Refresh.info));
+            MergedEpubZip.add(Library.LibStyleSheetFile, new zip.TextReader(FinalCssText));
+        }
+
         MergedEpubZip.add("OEBPS/content.opf", new zip.TextReader(PreviousEpubContentText));
         MergedEpubZip.add("OEBPS/toc.ncx", new zip.TextReader(PreviousEpubTocText));
         if (PreviousEpubTocEpub3Text != null) {
@@ -1499,4 +1553,117 @@ class Library { // eslint-disable-line no-unused-vars
         let chaptersource = [...chapters.map(a => contentopf.getElementById("id." + a.id).innerText)];
         return chaptersource;
     }
+
+    // true if the story with this TOC URL is in the Library and its EPUB has an Information page
+    static async LibStoryHasInformationPage(url) {
+        let ids = await Library.LibGetStorageIDs();
+        let keys = ids.map(a => "LibStoryURL" + a);
+        let urls = await Library.LibGetFromStorageArray(keys);
+        let key = keys.find(k => urls[k] == url);
+        if (key == null) {
+            return false;
+        }
+        try {
+            let reader = new zip.Data64URIReader(await Library.LibGetFromStorage("LibEpub" + key.replace("LibStoryURL", "")));
+            let zipReader = new zip.ZipReader(reader, {useWebWorkers: false});
+            let entries = await zipReader.getEntries();
+            await zipReader.close();
+            return entries.some(e => e.filename == Library.LibInformationFile);
+        } catch {
+            return false;
+        }
+    }
+
+    // reads the pieces needed for a refresh, null when it must not happen
+    static async LibPrepareInformationRefresh(OldContent, NewContent, newCssText) {
+        let find = (content, name) => content.filter(a => a.filename == name)[0];
+        let OldInfo = find(OldContent, Library.LibInformationFile);
+        let NewInfo = find(NewContent, Library.LibInformationFile);
+        if (OldInfo == null || NewInfo == null || util.isNullOrEmpty(newCssText)) {
+            return null;
+        }
+        let info = await NewInfo.getData(new zip.TextWriter());
+        // a blank page (captcha, error page) must not replace a good one
+        if (!Library.LibInformationHasContent(info)) {
+            return null;
+        }
+        let OldCss = find(OldContent, Library.LibStyleSheetFile);
+        return {
+            info: info,
+            cssText: newCssText,
+            oldCssText: OldCss ? await OldCss.getData(new zip.TextWriter()) : ""
+        };
+    }
+
+    // information page = <h1>, <div> with ToC URL, <div> with the site's info. The last one must have text
+    static LibInformationHasContent(xhtml) {
+        let doc = new DOMParser().parseFromString(xhtml, "application/xml");
+        let body = doc.getElementsByTagNameNS("http://www.w3.org/1999/xhtml", "body")[0];
+        return (body != null) && (body.lastElementChild != null)
+            && !util.isNullOrEmpty(body.lastElementChild.textContent);
+    }
+
+    // old stylesheet images that the new stylesheet does not use (by content) and no old chapter uses
+    static async LibFindObsoleteCssImages(OldContent, oldCssText, NewCssImages) {
+        let obsolete = new Set();
+        let oldNames = Library.LibGetImagesReferencedByCss(oldCssText);
+        let candidates = OldContent.filter(a => oldNames.has(a.filename));
+        if (candidates.length == 0) {
+            return obsolete;
+        }
+        let newHashes = new Set(NewCssImages.map(i => i.hash));
+        let chapterTexts = null;
+        for (let candidate of candidates) {
+            let hash = await Library.LibSha256Hex(await candidate.getData(new zip.BlobWriter()));
+            if (newHashes.has(hash)) {
+                continue;
+            }
+            if (chapterTexts == null) {
+                chapterTexts = [];
+                for (let t of OldContent.filter(a => a.filename.startsWith("OEBPS/Text/") && a.filename != Library.LibInformationFile)) {
+                    chapterTexts.push(await t.getData(new zip.TextWriter()));
+                }
+            }
+            let name = candidate.filename.slice(6);   // "Images/0003_x.png"
+            if (!chapterTexts.some(t => t.includes(name))) {
+                obsolete.add(candidate.filename);
+            }
+        }
+        return obsolete;
+    }
+
+    // removes the <item> and <dc:source> of an image from content.opf text
+    static LibRemoveImageFromOpf(opfText, filename) {
+        let number = filename.match(/Images\/(\d{4})/)[1];
+        let item = opfText.match(new RegExp("<item href=\"Images/" + number + "[^\"]*\"[^>]*/>"));
+        if (item == null) {
+            return opfText;
+        }
+        let id = item[0].match(/ id="([^"]+)"/)[1];
+        opfText = opfText.replace(item[0], () => "");
+        return opfText.replace(new RegExp("<dc:source id=\"id\\." + id + "\">.*?</dc:source>", "s"), () => "");
+    }
+
+    // copies the <item> and <dc:source> of an image from the new content.opf into the old one, renumbered
+    static LibAddImageToOpf(addOpfText, prevOpfText, newFilename, newNumber) {
+        let oldNumber = newFilename.match(/Images\/(\d{4})/)[1];
+        let item = addOpfText.match(new RegExp("<item href=\"Images/" + oldNumber + "[^\"]*\"[^>]*/>"));
+        if (item == null) {
+            return prevOpfText;
+        }
+        let oldId = item[0].match(/ id="([^"]+)"/)[1];
+        let newItem = item[0]
+            .replace("Images/" + oldNumber, "Images/" + newNumber)
+            .replace(/ id="[^"]*"/, " id=\"image" + newNumber + "\"");
+        prevOpfText = prevOpfText.replace("</manifest>", () => newItem + "</manifest>");
+        let source = addOpfText.match(new RegExp("<dc:source id=\"id\\." + oldId + "\">.+?</dc:source>", "s"));
+        if (source != null) {
+            let newSource = source[0].replace(/^<dc:source id="[^"]*"/, "<dc:source id=\"id.image" + newNumber + "\"");
+            prevOpfText = prevOpfText.replace("</metadata>", () => newSource + "</metadata>");
+        }
+        return prevOpfText;
+    }
 }
+
+Library.LibInformationFile = "OEBPS/Text/0000_Information.xhtml";
+Library.LibStyleSheetFile = "OEBPS/Styles/stylesheet.css";

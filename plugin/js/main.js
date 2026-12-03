@@ -180,11 +180,16 @@ var main = (function() {
 
         ChapterUrlsUI.limitNumOfChapterS(userPreferences.maxChaptersPerEpub.value);
 
+        let refreshInformation = ("yes" == libclick.dataset.libclick) && await canRefreshInformationPage();
+        let refreshOnly = false;
         if (parser.requiresChapterSelection()) {
             let pages = [...parser.getPagesToFetch().values()];
             if (!pages.some(c => c.isIncludeable)) {
-                ErrorLog.showErrorMessage(0 < pages.length ? UIText.Error.noChaptersSelected : UIText.Error.noChaptersFound);
-                return;
+                if (!refreshInformation) {
+                    ErrorLog.showErrorMessage(0 < pages.length ? UIText.Error.noChaptersSelected : UIText.Error.noChaptersFound);
+                    return;
+                }
+                refreshOnly = true;
             }
         }
 
@@ -206,8 +211,8 @@ var main = (function() {
         let content;
         try {
             parser.onStartCollecting();
-            await parser.fetchContent();
-            if (parser.requiresChapterSelection() && !hasPackableWebPage()) {
+            await (refreshOnly ? parser.fetchStyleSheetImages() : parser.fetchContent());
+            if (!refreshOnly && parser.requiresChapterSelection() && !hasPackableWebPage()) {
                 util.resetSleepController();
                 ErrorLog.showErrorMessage(UIText.Error.noChaptersFetched);
                 return;
@@ -224,7 +229,7 @@ var main = (function() {
         let backgroundDownload = userPreferences.noDownloadPopup.value;
         let fileName = Download.CustomFilename();
         if ("yes" == libclick.dataset.libclick || util.getSleepController().signal.aborted) {
-            await library.LibAddToLibrary(content, fileName, document.getElementById("startingUrlInput").value, overwriteExisting, backgroundDownload);
+            await library.LibAddToLibrary(content, fileName, document.getElementById("startingUrlInput").value, overwriteExisting, backgroundDownload, refreshInformation);
         } else {
             await Download.save(content, fileName, overwriteExisting, backgroundDownload);
         }
@@ -249,6 +254,13 @@ var main = (function() {
             replaceLibAddToLibrary();
             ErrorLog.showErrorMessage(err);
         }
+    }
+
+    async function canRefreshInformationPage() {
+        return userPreferences.refreshInformationPageInLibrary.value
+            && userPreferences.addInformationPage.value
+            && (parser.getInformationEpubItemChildNodes !== undefined)
+            && await Library.LibStoryHasInformationPage(document.getElementById("startingUrlInput").value);
     }
 
     function hasPackableWebPage() {

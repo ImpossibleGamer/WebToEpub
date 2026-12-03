@@ -646,6 +646,13 @@ class Parser {
         return this.fetchWebPages();
     }
 
+    async fetchStyleSheetImages() {
+        this.setUiToShowLoadingProgress(0);
+        this.imageCollector.reset();
+        this.registerStyleSheetImages(main.getCombinedStyleSheet());
+        await this.imageCollector.fetchImages(() => { }, this.state.chapterListUrl);
+    }
+
     setUiToShowLoadingProgress(length) {
         main.getPackEpubButton().disabled = true;
         ProgressBar.setMax(length + 1);
