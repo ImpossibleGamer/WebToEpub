@@ -13,6 +13,52 @@ class WtrlabParser extends Parser {
         document.getElementById("selectRetryLongerRow").hidden = false;  
     }
 
+    shouldLoadStoryPageInTab() {
+        return true;
+    }
+
+    getStoryPageTabOptions() {
+        return {
+            delayMs: 0,
+            timeoutMs: 30_000,
+            makeTabActive: true,
+            customCaptureScript: {
+                script: this.waitForStoryHtml,
+                args: {
+                    selector: `ul${[
+                        "m-0",
+                        "pl-0",
+                        "list-none",
+                        "[&_li]:py-px",
+                        "[&_li]:text-[13px]"
+                    ].map(className => `.${CSS.escape(className)}`).join("")} li:nth-child(2)`
+                }
+            }
+        };
+    }
+
+    // keep as an arrow-function field and self-contained (no this / outer variables), Firefox turns it into source text
+    waitForStoryHtml = ({ selector }) => {
+        return new Promise((resolve) => {
+            const observer = new MutationObserver(checkContent);
+            observer.observe(document.documentElement, {
+                childList: true,
+                subtree: true,
+                characterData: true
+            });
+            checkContent();
+
+            function checkContent() {
+                const content = document.querySelector(selector);
+                if (!content?.textContent.trim()) {
+                    return;
+                }
+                observer.disconnect();
+                resolve(document.documentElement.outerHTML);
+            }
+        });
+    };
+
     getExtraStyleSheet() {
         return ""+
         ".tab-panel {\r"+
@@ -419,57 +465,57 @@ class WtrlabParser extends Parser {
         "    background-color: rgba(252, 231, 243, .7);\r"+
         "}\r"+
         ".desc-wrap {\r"+
-        "    font-size: 14px\r"+
+        "    font-size: 14px;\r"+
         "}\r"+
         ".desc-wrap .swap {\r"+
         "    cursor: pointer;\r"+
         "    z-index: 2;\r"+
         "    font-weight: 700;\r"+
         "    text-decoration: underline;\r"+
-        "    position: relative\r"+
+        "    position: relative;\r"+
         "}\r"+
         ".series-list .description p {\r"+
-        "    margin-bottom: 4px\r"+
+        "    margin-bottom: 4px;\r"+
         "}\r"+
         ".description {\r"+
         "    display: block;\r"+
         "    position: relative;\r"+
-        "    overflow: hidden\r"+
+        "    overflow: hidden;\r"+
         "}\r"+
         ".description p {\r"+
-        "    margin-bottom: 8px\r"+
+        "    margin-bottom: 8px;\r"+
         "}\r"+
         ".user-name {\r"+
         "    align-items: center;\r"+
         "    display: inline-flex;\r"+
-        "    text-decoration: none !important\r"+
+        "    text-decoration: none !important;\r"+
         "}\r"+
         ".user-name:hover {\r"+
-        "    text-decoration: underline !important\r"+
+        "    text-decoration: underline !important;\r"+
         "}\r"+
         ".detail-line .user-name {\r"+
-        "    font-weight: 700\r"+
+        "    font-weight: 700;\r"+
         "}\r"+
         ".user-management .user-info .user-name {\r"+
         "    color: #4288c9;\r"+
-        "    font-weight: 600\r"+
+        "    font-weight: 600;\r"+
         "}\r"+
         ".npc-row-user .user-name {\r"+
         "    min-width: 0;\r"+
         "    max-width: 100%;\r"+
         "    font-size: 13px;\r"+
         "    display: flex;\r"+
-        "    overflow: hidden\r"+
+        "    overflow: hidden;\r"+
         "}\r"+
         ".npc-row-user .user-name>* {\r"+
-        "    flex-shrink: 0\r"+
+        "    flex-shrink: 0;\r"+
         "}\r"+
         ".npc-row-user .user-name>span:first-child {\r"+
         "    white-space: nowrap;\r"+
         "    text-overflow: ellipsis;\r"+
         "    flex-shrink: 1;\r"+
         "    min-width: 0;\r"+
-        "    overflow: hidden\r"+
+        "    overflow: hidden;\r"+
         "}\r"+
         ".w_lv {\r"+
         "    vertical-align: middle;\r"+
@@ -488,24 +534,24 @@ class WtrlabParser extends Parser {
         "    font-weight: 700;\r"+
         "    display: inline-block;\r"+
         "    position: relative;\r"+
-        "    overflow: hidden\r"+
+        "    overflow: hidden;\r"+
         "}\r"+
         ".icon {\r"+
         "    fill: currentColor;\r"+
         "    transform-origin: 50%;\r"+
         "    transform-box: fill-box;\r"+
-        "    flex: none\r"+
+        "    flex: none;\r"+
         "}\r"+
         ".svg-ticket {\r"+
-        "    fill: url(#color-2)\r"+
+        "    fill: url(#color-2);\r"+
         "}\r"+
         ".svg-silver {\r"+
         "    fill: #7f8c8d;\r"+
-        "    fill: url(#color-3) !important\r"+
+        "    fill: url(#color-3) !important;\r"+
         "}\r"+
         ".npc-root {\r"+
         "    margin-top: 12px;\r"+
-        "    margin-bottom: 4px\r"+
+        "    margin-bottom: 4px;\r"+
         "}\r"+
         ".npc-header .npc-showmore-btn {\r"+
         "    color: #fd7e14;\r"+
@@ -519,22 +565,22 @@ class WtrlabParser extends Parser {
         "    font-size: 11px;\r"+
         "    font-weight: 600;\r"+
         "    transition: background .15s, border-color .15s;\r"+
-        "    display: flex\r"+
+        "    display: flex;\r"+
         "}\r"+
         ".npc-header .npc-showmore-btn:hover {\r"+
         "    background: rgba(253, 126, 20, .08);\r"+
-        "    border-color: rgba(253, 126, 20, .5)\r"+
+        "    border-color: rgba(253, 126, 20, .5);\r"+
         "}\r"+
         ".npc-header .npc-showmore-btn .npc-showmore-count {\r"+
         "    background: rgba(253, 126, 20, .15);\r"+
         "    border-radius: 100px;\r"+
         "    padding: 0 5px;\r"+
-        "    font-size: 10px\r"+
+        "    font-size: 10px;\r"+
         "}\r"+
         ".npc-rows {\r"+
         "    flex-direction: column;\r"+
         "    gap: 3px;\r"+
-        "    display: flex\r"+
+        "    display: flex;\r"+
         "}\r"+
         ".npc-row {\r"+
         "    border: 1px solid transparent;\r"+
@@ -542,34 +588,34 @@ class WtrlabParser extends Parser {
         "    align-items: center;\r"+
         "    gap: 8px;\r"+
         "    padding: 5px 8px;\r"+
-        "    display: flex\r"+
+        "    display: flex;\r"+
         "}\r"+
         ".npc-row.npc-gold {\r"+
         "    background: rgba(245, 158, 11, .08);\r"+
-        "    border-color: rgba(245, 158, 11, .2)\r"+
+        "    border-color: rgba(245, 158, 11, .2);\r"+
         "}\r"+
         ".npc-row.npc-silver {\r"+
         "    background: rgba(148, 163, 184, .07);\r"+
-        "    border-color: rgba(148, 163, 184, .18)\r"+
+        "    border-color: rgba(148, 163, 184, .18);\r"+
         "}\r"+
         ".npc-row.npc-bronze {\r"+
         "    background: rgba(205, 127, 50, .07);\r"+
-        "    border-color: rgba(205, 127, 50, .18)\r"+
+        "    border-color: rgba(205, 127, 50, .18);\r"+
         "}\r"+
         ".npc-row:nth-child(2n) {\r"+
-        "    background: rgba(0, 0, 0, .02)\r"+
+        "    background: rgba(0, 0, 0, .02);\r"+
         "}\r"+
         ".npc-row:hover {\r"+
-        "    background: rgba(0, 0, 0, .07)\r"+
+        "    background: rgba(0, 0, 0, .07);\r"+
         "}\r"+
         ".npc-rank.npc-gold {\r"+
-        "    color: #f59e0b\r"+
+        "    color: #f59e0b;\r"+
         "}\r"+
         ".npc-rank.npc-silver {\r"+
-        "    color: #94a3b8\r"+
+        "    color: #94a3b8;\r"+
         "}\r"+
         ".npc-rank.npc-bronze {\r"+
-        "    color: #cd7f32\r"+
+        "    color: #cd7f32;\r"+
         "}\r"+
         ".npc-rank {\r"+
         "    text-align: center;\r"+
@@ -577,29 +623,29 @@ class WtrlabParser extends Parser {
         "    flex-shrink: 0;\r"+
         "    width: 18px;\r"+
         "    font-size: 11px;\r"+
-        "    font-weight: 800\r"+
+        "    font-weight: 800;\r"+
         "}\r"+
         ".npc-row-user {\r"+
         "    flex: 1;\r"+
-        "    min-width: 0\r"+
+        "    min-width: 0;\r"+
         "}\r"+
         ".npc-row-user strong {\r"+
-        "    font-size: 11px\r"+
+        "    font-size: 11px;\r"+
         "}\r"+
         ".npc-ticket-pill {\r"+
         "    flex-shrink: 0;\r"+
         "    align-items: center;\r"+
         "    gap: 3px;\r"+
-        "    display: inline-flex\r"+
+        "    display: inline-flex;\r"+
         "}\r"+
         ".npc-ticket-pill .npc-icon {\r"+
         "    width: 18px;\r"+
-        "    height: 18px\r"+
+        "    height: 18px;\r"+
         "}\r"+
         ".npc-ticket-pill .npc-amount {\r"+
         "    color: #c96a00;\r"+
         "    font-size: 12px;\r"+
-        "    font-weight: 700\r"+
+        "    font-weight: 700;\r"+
         "}\r"+
         ".npc-footer-btn {\r"+
         "    color: #fd7e14;\r"+
@@ -614,10 +660,10 @@ class WtrlabParser extends Parser {
         "    font-size: 11px;\r"+
         "    font-weight: 600;\r"+
         "    transition: opacity .15s;\r"+
-        "    display: block\r"+
+        "    display: block;\r"+
         "}\r"+
         ".npc-footer-btn:hover {\r"+
-        "    opacity: .75\r"+
+        "    opacity: .75;\r"+
         "}\r"+
         ".text-gold {\r"+
         "    color: #ffc107;\r"+
@@ -733,7 +779,8 @@ class WtrlabParser extends Parser {
             }));
 
         this.tags = json?.props.pageProps.tags;
-        this.title = serieData?.data?.title;
+        const decodedTitle = this.decodeTitle(serieData?.data?.title);
+        this.title = decodedTitle;
         this.description = serieData?.data?.description;
         this.author = serieData?.author;
 
@@ -751,6 +798,23 @@ class WtrlabParser extends Parser {
         this.chapters = serieData?.chapter_count;
         this.characters = serieData?.char_count;
         return;
+    }
+
+    decodeTitle(title) {
+        if (typeof title !== "string") return title;
+
+        return title.replace(/%\{[^|]+\|([^}]+)\}/g, (match, base64) => {
+            try {
+                return decodeURIComponent(
+                    Array.from(atob(base64))
+                        .map(char => "%" + char.charCodeAt(0).toString(16).padStart(2, "0"))
+                        .join("")
+                );
+            } catch (error) {
+                console.warn("[WtrlabParser] Failed to decode title substitution:", base64, error);
+                return match;
+            }
+        });
     }
 
     formatTitle(link) {
@@ -1433,6 +1497,7 @@ const AI_ID_MAP = {
     108: "gemini-3.5-flash-lite",
     109: "gemini-3.7-flash",
     110: "gemini-3.8-flash",
+    111: "gemini-4-hydrogen",
     201: "deepseek-chat",
     202: "deepseek-v4-flash",
     301: "kimi-k2-instruct-0905",
