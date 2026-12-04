@@ -530,12 +530,39 @@ var main = (function() {
         let url = getValueFromUiField("startingUrlInput");
         getLoadAndAnalyseButton().disabled = true;
         try {
-            let xhr = await HttpClient.wrapFetch(url);
-            await populateControlsWithDom(url, xhr.responseXML);
+            let dom = await fetchStoryPageDom(url);
+            await populateControlsWithDom(url, dom);
             getLoadAndAnalyseButton().disabled = false;
         } catch (error) {
             getLoadAndAnalyseButton().disabled = false;
             ErrorLog.showErrorMessage(error);
+        }
+    }
+
+    // load story page, in a tab if the parser for the URL asks for it, otherwise with a normal fetch
+    async function fetchStoryPageDom(url) {
+        let peek = createParserForUrl(url);
+        if (peek?.shouldLoadStoryPageInTab?.() === true) {
+            try {
+                // loader is created here (not stored in a parser), so setParser() doesn't show the chapter tab warning
+                return await new ChapterTabLoader().openChapterInTab(new URL(url), peek.getStoryPageTabOptions());
+            } catch (err) {
+                // fall back to normal fetch
+                ErrorLog.log(err);
+            }
+        }
+        return (await HttpClient.wrapFetch(url)).responseXML;
+    }
+
+    // pick the parser from the URL alone (no DOM yet). Only used to ask the hooks, then thrown away
+    function createParserForUrl(url) {
+        try {
+            let manualSelect = getManuallySelectParserTag().value;
+            return util.isNullOrEmpty(manualSelect)
+                ? parserFactory.fetchByUrl(url)
+                : parserFactory.manuallySelectParser(manualSelect);
+        } catch {
+            return null;
         }
     }
 

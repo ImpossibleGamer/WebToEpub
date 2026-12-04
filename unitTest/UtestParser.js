@@ -230,3 +230,9 @@ QUnit.test("extractPublisher", function (assert) {
         "Handles non-web URLs safely"
     );
 });
+
+QUnit.test("storyPageTabHooks_defaults", function (assert) {
+    let parser = new Parser();
+    assert.strictEqual(parser.shouldLoadStoryPageInTab(), false);
+    assert.deepEqual(parser.getStoryPageTabOptions(), {});
+});

@@ -222,6 +222,14 @@ class Parser {
         // default implementation is do nothing more
     }
 
+    shouldLoadStoryPageInTab() {
+        return false;
+    }
+
+    getStoryPageTabOptions() {
+        return {};
+    }
+
     /**
      * Extra CSS appended to the EPUB's stylesheet when this parser is used.
      * Base version has none, derived classes override.
