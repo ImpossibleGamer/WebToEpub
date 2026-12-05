@@ -13,52 +13,6 @@ class WtrlabParser extends Parser {
         document.getElementById("selectRetryLongerRow").hidden = false;  
     }
 
-    shouldLoadStoryPageInTab() {
-        return true;
-    }
-
-    getStoryPageTabOptions() {
-        return {
-            delayMs: 0,
-            timeoutMs: 30_000,
-            makeTabActive: true,
-            customCaptureScript: {
-                script: this.waitForStoryHtml,
-                args: {
-                    selector: `ul${[
-                        "m-0",
-                        "pl-0",
-                        "list-none",
-                        "[&_li]:py-px",
-                        "[&_li]:text-[13px]"
-                    ].map(className => `.${CSS.escape(className)}`).join("")} li:nth-child(2)`
-                }
-            }
-        };
-    }
-
-    // keep as an arrow-function field and self-contained (no this / outer variables), Firefox turns it into source text
-    waitForStoryHtml = ({ selector }) => {
-        return new Promise((resolve) => {
-            const observer = new MutationObserver(checkContent);
-            observer.observe(document.documentElement, {
-                childList: true,
-                subtree: true,
-                characterData: true
-            });
-            checkContent();
-
-            function checkContent() {
-                const content = document.querySelector(selector);
-                if (!content?.textContent.trim()) {
-                    return;
-                }
-                observer.disconnect();
-                resolve(document.documentElement.outerHTML);
-            }
-        });
-    };
-
     getExtraStyleSheet() {
         return ""+
         ".tab-panel {\r"+
@@ -542,13 +496,6 @@ class WtrlabParser extends Parser {
         "    transform-box: fill-box;\r"+
         "    flex: none;\r"+
         "}\r"+
-        ".svg-ticket {\r"+
-        "    fill: url(#color-2);\r"+
-        "}\r"+
-        ".svg-silver {\r"+
-        "    fill: #7f8c8d;\r"+
-        "    fill: url(#color-3) !important;\r"+
-        "}\r"+
         ".npc-root {\r"+
         "    margin-top: 12px;\r"+
         "    margin-bottom: 4px;\r"+
@@ -797,6 +744,12 @@ class WtrlabParser extends Parser {
 
         this.chapters = serieData?.chapter_count;
         this.characters = serieData?.char_count;
+        this.serieData = serieData;
+        this.names = json?.props.pageProps.serie?.names || [];
+        this.otherSeries = json?.props.pageProps.serie?.other_series || [];
+        this.ranks = json?.props.pageProps.serie?.ranks || null;
+        this.locale = json?.query?.locale ?? "en";
+        this.champions = await this.fetchChampions(json?.query?.raw_id ?? serieData?.raw_id);
         return;
     }
 
@@ -852,159 +805,312 @@ class WtrlabParser extends Parser {
         return this.description;
     }
 
-    getInformationEpubItemChildNodes(dom) {
-        return [dom.querySelectorAll("div[data-slot='tabs-content']")[0]];
+    async fetchChampions(rawId) {
+        if (rawId == null) {
+            return [];
+        }
+        try {
+            let json = (await HttpClient.fetchJson(`https://wtr-lab.com/api/v2/serie/${rawId}/champions`)).json;
+            return Array.isArray(json?.champions) ? json.champions : [];
+        } catch (error) {
+            return [];
+        }
     }
 
-    cleanInformationNode(node) {
-        util.removeChildElementsMatchingSelector(node, "div.desc-wrap .mb-2, button, svg");
-        // Custom classes: never touched, always preserved
-        const CUSTOM = new Set([
-            "desc-wrap", "description", "show", "swap", "user-name", "w_lv", "icon",
-            "svg-ticket", "svg-silver",
-            "text-gold", "text-silver", "text-bronze", "text-platinum", "text-ruby",
-            "text-google", "text-ticket-gold", "rounded-lg",
-            "npc-root", "npc-header", "npc-showmore-btn", "npc-showmore-count", "npc-rows",
-            "npc-row", "npc-gold", "npc-silver", "npc-bronze", "npc-rank", "npc-row-user",
-            "npc-ticket-pill", "npc-icon", "npc-amount", "npc-footer-btn"
-        ]);
-        // npc-icon stays in the signature so it can tell the two ticket icons apart
-        const CUSTOM_SIG = new Set([...CUSTOM].filter(c => c !== "npc-icon"));
+    getInformationEpubItemChildNodes() {
+        if (!this.serieData) {
+            return [];
+        }
+        // let base = "https://wtr-lab.com/" + (this.locale ?? "en");
+        let base = "";
+        this.iconCounter = 0;
+        let html = "<div class=\"tab-panel\">";
+        html += this.buildSummaryHtml();
+        html += this.buildOtherNovelsHtml(base);
+        html += "<div class=\"section-header\"><span class=\"section-title\">Details</span></div>";
+        html += this.buildDetailsHtml(base);
+        html += this.buildPatronsHtml(base);
+        html += this.buildGenreAndTagsHtml();
+        html += "</div>";
+        let doc = util.sanitize(html);
+        return [doc.body.firstElementChild];
+    }
 
-        // Entries that are ADDED on top of a base entry (never matched on their own)
-        const MODIFIERS = new Set(["male-pro", "female-pro"]);
+    //-------- helpers --------
 
-        // new class name -> Tailwind-only part of the old class string
-        const MAP = {
-            "tab-panel": "flex-1 text-sm outline-none",
-            "section-header": "flex items-center justify-between gap-2 mt-4 mb-2 pl-2.5 border-l-2 border-l-primary",
-            "section-title": "flex-1 text-base font-semibold text-card-foreground",
-            "novel-summary": "text-foreground",
-            "desc-toggle-row": "flex items-center justify-between mb-2",
-            "author-novels": "mb-3",
-            "related-list": "list-none p-0 m-0 border border-border rounded-lg overflow-hidden",
-            "related-item": "border-b border-border last:border-b-0 even:bg-black/[0.016] dark:even:bg-white/[0.022]",
-            "related-link": "group flex items-center gap-2.5 py-2 px-3.5 text-[13px] font-semibold text-[#2a2a2a] no-underline! transition-colors hover:text-primary dark:text-[#c8ccdc] dark:hover:text-primary",
-            "related-rank": "text-[10px] font-bold text-[#ccc] min-w-[14px] text-right shrink-0 leading-none group-hover:text-primary/50 dark:text-white/[0.38] dark:group-hover:text-primary/45",
-            "header-actions": "flex gap-1",
-            "header-btn": "group/button inline-flex cursor-pointer shrink-0 items-center justify-center bg-clip-padding font-medium whitespace-nowrap transition-all outline-none select-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 [&_svg]:pointer-events-none [&_svg]:shrink-0 border border-border bg-card hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground dark:border-input dark:bg-input/30 dark:hover:bg-input/50 h-7 gap-1 rounded-[min(var(--radius-md),12px)] px-2.5 text-[0.8rem] in-data-[slot=button-group]:rounded-lg has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5 ml-2",
-            "info-card": "rounded-lg overflow-hidden border border-border mb-0",
-            "info-row": "grid grid-cols-[108px_1fr] items-center gap-x-2.5 px-3.5 py-[9px] border-b border-border last:border-b-0 even:bg-black/[0.016] dark:even:bg-white/[0.022] max-[400px]:grid-cols-1 max-[400px]:gap-0.5 max-[400px]:px-3 max-[400px]:py-2",
-            "info-label": "text-[10.5px] font-bold uppercase tracking-[0.07em] whitespace-nowrap pt-px leading-6 text-muted-foreground",
-            "info-value": "text-[13px] leading-relaxed wrap-break-word [&_a]:no-underline [&_a]:font-semibold [&_a:hover]:text-primary",
-            "title-list": "m-0 pl-0 list-none [&_li]:py-px [&_li]:text-[13px]",
-            "info-value-stack": "text-[13px] leading-relaxed wrap-break-word [&_a]:no-underline [&_a]:font-semibold [&_a:hover]:text-primary flex flex-col gap-px",
-            "author-alt": "text-xs opacity-65",
-            "user-link": "relative inline-flex items-center gap-1",
-            "user-level": "-mr-1",
-            "info-label-icon": "inline-flex items-center gap-1 text-[10.5px] font-bold uppercase tracking-[0.07em] whitespace-nowrap leading-6 text-muted-foreground",
-            "label-ticket-icon": "inline-flex shrink-0 size-6",
-            "user-badge-wrap": "relative w-6 h-6 flex items-center justify-center",
-            "user-badge-icon": "inline-flex shrink-0 size-5",
-            "info-value-wrap": "text-[13px] leading-relaxed wrap-break-word flex flex-wrap gap-1.5",
-            "rank-chip": "inline-flex flex-col items-center min-w-[58px] pt-[5px] px-2 pb-1 bg-black/3 border border-border rounded-[7px] no-underline hover:border-primary hover:bg-primary/20 hover:shadow-[0_2px_8px_rgba(253,126,20,0.12)] transition-[border-color,background,box-shadow] duration-200",
-            "rank-chip-label": "text-[9px] font-bold uppercase tracking-[0.1em] text-muted-foreground leading-[1.3]",
-            "rank-chip-value": "text-sm font-bold text-foreground leading-[1.4]",
-            "patrons-header": "flex items-center mt-4 mb-1.5 gap-[7px] pl-2.5 border-l-2 border-l-primary",
-            "patrons-crown": "inline-flex size-[18px] shrink-0",
-            "patrons-title": "flex-1 text-base font-semibold text-muted-foreground",
-            "patron-ticket-icon": "inline-flex shrink-0 size-6 npc-icon",
-            "tag-group": "flex flex-wrap items-center gap-1.5 px-3.5 py-[9px] border-b border-border last:border-b-0 even:bg-black/[0.016] dark:even:bg-white/[0.022]",
-            "tag-group-title": "flex items-center w-full gap-1.5 text-[10px] uppercase tracking-wider font-bold text-muted-foreground",
-            "tag-group-count": "text-[9px] font-normal text-muted-foreground/60",
-            "tag-chip": "inline-flex items-center capitalize text-xs font-medium border rounded px-1.5 py-0.5 whitespace-nowrap transition-colors border-border/70 text-card-foreground hover:bg-muted/50 hover:text-card-foreground hover:border-primary/50",
-            "tag-chip-featured": "inline-flex items-center capitalize text-xs border rounded px-1.5 py-0.5 whitespace-nowrap transition-colors",
-            "male-pro": "border-blue-400/50 text-blue-600 dark:text-blue-400 bg-blue-50/50 dark:bg-blue-950/20 hover:bg-blue-100/70 dark:hover:bg-blue-950/40 font-semibold",
-            "female-pro": "border-pink-400/50 text-pink-600 dark:text-fuchsia-400 dark:border-fuchsia-400/50 bg-pink-50/50 dark:bg-fuchsia-950/20 hover:bg-pink-100/70 dark:hover:bg-fuchsia-950/40 font-semibold"
-        };
+    esc(value) {
+        return String(value ?? "")
+            .replace(/&/g, "&amp;")
+            .replace(/</g, "&lt;")
+            .replace(/>/g, "&gt;")
+            .replace(/"/g, "&quot;")
+            .replace(/'/g, "&#39;");
+    }
 
-        const toks = s => (s || "").split(/\s+/).filter(Boolean);
-        const sig = t => [...new Set(t)].sort().join(" ");
-        const twOnly = cls => toks(cls).filter(t => !CUSTOM_SIG.has(t));
+    decodeBase64Url(b64) {
+        if (util.isNullOrEmpty(b64)) {
+            return "";
+        }
+        try {
+            let s = b64.replace(/-/g, "+").replace(/_/g, "/");
+            while (s.length % 4 !== 0) {
+                s += "=";
+            }
+            let bytes = Uint8Array.from(atob(s), c => c.charCodeAt(0));
+            return new TextDecoder().decode(bytes);
+        } catch (error) {
+            return "";
+        }
+    }
 
-        // signature -> new class name (base entries only)
-        const lookup = new Map(
-            Object.entries(MAP)
-                .filter(([name]) => !MODIFIERS.has(name))
-                .map(([name, cls]) => [sig(twOnly(cls)), name])
-        );
+    formatDate(value) {
+        let m = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? "");
+        if (m === null) {
+            return "";
+        }
+        return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString(
+            "en-US", { year: "numeric", month: "long", day: "numeric", timeZone: "UTC" });
+    }
 
-        // modifier name -> its Tailwind tokens
-        const modifiers = Object.entries(MAP)
-            .filter(([name]) => MODIFIERS.has(name))
-            .map(([name, cls]) => [name, twOnly(cls)]);
+    collectTitles() {
+        let data = this.serieData?.data ?? {};
+        let candidates = [
+            data.title,
+            this.decodeBase64Url(data.raw_title_b64),
+            data.raw?.title
+        ];
+        for (let n of this.names) {
+            candidates.push(n.title, this.decodeBase64Url(n.raw_title_b64), n.raw_title);
+        }
+        let titles = [];
+        for (let t of candidates) {
+            let trimmed = (t ?? "").trim();
+            if (trimmed !== "" && !titles.includes(trimmed)) {
+                titles.push(trimmed);
+            }
+        }
+        return titles;
+    }
 
-        const unmatched = [];
+    isUserPresent(user) {
+        return (user != null) && !util.isNullOrEmpty(user.id);
+    }
 
-        // node itself + all descendants (modified in place)
-        for (const el of [node, ...node.querySelectorAll("*")]) {
-            const orig = el.getAttribute("class"); // also works for SVG elements
-            if (orig == null) continue;
+    userLinkHtml(user, base) {
+        let name = util.isNullOrEmpty(user.username) ? "User-" + String(user.id).slice(0, 8) : user.username;
+        let html = "<a class=\"user-name user-link\" href=\"" + base + "/profile/" + encodeURIComponent(user.id) + "\">";
+        html += "<span>" + this.esc(name) + "</span>";
+        let role = Number(user.role);
+        if (Number.isInteger(role) && 2 <= role && role <= 5) {
+            html += "<span title=\"Lv. " + role + "\" style=\"background-position:0 -" + (role * 24) + "px\" class=\"w_lv user-level\"></span>";
+        }
+        if (["silver", "gold", "platinum", "ruby"].includes(user.member)) {
+            html += "<div class=\"user-badge-wrap\">" + this.iconHtml("patreon", user.member) + "</div>";
+        }
+        html += "</a>";
+        return html;
+    }
 
-            const all = toks(orig);
-            const tw = all.filter(t => !CUSTOM_SIG.has(t));
-            if (!tw.length) continue; // custom-only element: leave alone
+    //-------- sections --------
 
-            let names = null;
+    buildSummaryHtml() {
+        let description = (this.serieData?.data?.description ?? "").trim();
+        let html = "<div class=\"section-header\"><span class=\"section-title\">Novel Summary</span></div>";
+        html += "<div class=\"desc-wrap novel-summary\"><span class=\"description\">";
+        for (let p of description.split(/\n/).filter(s => s.trim() !== "")) {
+            html += "<p>" + this.esc(p.trim()) + "</p>";
+        }
+        html += "</span></div>";
+        return html;
+    }
 
-            // 1) exact match on a base entry
-            const exact = lookup.get(sig(tw));
-            if (exact) {
-                names = [exact];
-            } else {
-                // 2) base entry + modifier (e.g. tag-chip-featured + male-pro)
-                for (const [mName, mToks] of modifiers) {
-                    if (!mToks.every(t => tw.includes(t))) continue;
-                    const rest = tw.filter(t => !mToks.includes(t));
-                    const base = lookup.get(sig(rest));
-                    if (base) { names = [base, mName]; break; }
+    buildOtherNovelsHtml(base) {
+        if (this.otherSeries.length === 0) {
+            return "";
+        }
+        let html = "<div class=\"author-novels\">";
+        html += "<div class=\"section-header\"><span class=\"section-title\">Author's Other Novels</span></div>";
+        html += "<ul class=\"rounded-lg related-list\">";
+        this.otherSeries.forEach((s, i) => {
+            let title = s.data?.title ?? "";
+            let href = base + "/novel/" + encodeURIComponent(s.raw_id) + "/" + encodeURIComponent(s.slug);
+            html += "<li class=\"related-item\">";
+            html += "<a class=\"related-link\" title=\"" + this.esc(title) + "\" href=\"" + href + "\">";
+            html += "<span class=\"related-rank\">" + (i + 1) + "</span><span>" + this.esc(title) + "</span></a></li>";
+        });
+        html += "</ul></div>";
+        return html;
+    }
+
+    buildDetailsHtml(base) {
+        let s = this.serieData;
+        let row = (label, valueHtml, valueClass = "info-value") =>
+            "<div class=\"info-row\"><span class=\"info-label\">" + label + "</span><div class=\"" + valueClass + "\">" + valueHtml + "</div></div>";
+        let html = "<div class=\"rounded-lg info-card\">";
+
+        let titles = this.collectTitles();
+        if (0 < titles.length) {
+            html += row("Titles", "<ul class=\"title-list\">" +
+                titles.map(t => "<li><span>" + this.esc(t) + "</span></li>").join("") + "</ul>");
+        }
+
+        let status = ["Ongoing", "Completed", "Hiatus", "Dropped"][s.status];
+        if (status !== undefined) {
+            html += row("Status", "<span>" + status + "</span>");
+        }
+
+        let added = this.formatDate(s.created_at);
+        if (added !== "") {
+            html += row("Date Added", "<span>" + added + "</span>");
+        }
+
+        let rawAuthor = s.data?.raw?.author || s.author || "";
+        let altAuthor = s.data?.author ?? "";
+        if (rawAuthor !== "") {
+            let authorHref = base + "/author/" + encodeURIComponent(rawAuthor);
+            let authorHtml = "<a href=\"" + authorHref + "\">" + this.esc(rawAuthor) + "</a>";
+            if (altAuthor !== "" && altAuthor !== rawAuthor) {
+                authorHtml += "<a class=\"author-alt\" href=\"" + authorHref + "\">" + this.esc(altAuthor) + "</a>";
+            }
+            html += row("Author", authorHtml, "info-value-stack");
+        }
+
+        html += row("Chapters", "<span>" + this.formatNumber(s.chapter_count) + "</span>");
+        html += row("Characters", "<span>" + this.formatNumber(s.char_count) + "</span>");
+        html += row("Source", "<span>" + this.esc(this.source) + "</span>");
+
+        if (this.isUserPresent(s.requested_by_user)) {
+            html += row("Requested", this.userLinkHtml(s.requested_by_user, base));
+        }
+        if (this.isUserPresent(s.released_by_user)) {
+            html += "<div class=\"info-row\" translate=\"no\"><span class=\"info-label-icon\">";
+            html += this.iconHtml("ticket", "gold");
+            html += "<span>Released</span></span><div class=\"info-value\">" + this.userLinkHtml(s.released_by_user, base) + "</div></div>";
+        }
+
+        let chips = "";
+        for (let [key, label, path] of [["week", "Weekly", "weekly"], ["month", "Monthly", "monthly"], ["all", "All Time", "all_time"]]) {
+            if (this.ranks?.[key] != null) {
+                chips += "<a class=\"rank-chip\" href=\"" + base + "/ranking/" + path + "\">";
+                chips += "<span class=\"rank-chip-label\">" + label + "</span>";
+                chips += "<span class=\"rank-chip-value\">#" + this.esc(this.ranks[key]) + "</span></a>";
+            }
+        }
+        if (chips !== "") {
+            html += row("Rankings", chips, "info-value-wrap");
+        }
+
+        html += "</div>";
+        return html;
+    }
+
+    buildPatronsHtml(base) {
+        if (this.champions.length === 0) {
+            return "";
+        }
+        let html = "<div class=\"npc-root\">";
+        html += "<div class=\"npc-header patrons-header\">";
+        html += this.iconHtml("crown");
+        html += "<span class=\"patrons-title\">Novel Patrons</span></div><div class=\"npc-rows\">";
+        let rankClasses = ["npc-gold", "npc-silver", "npc-bronze"];
+        this.champions.forEach((c, i) => {
+            let rankClass = rankClasses[i] ?? "";
+            let gold = 0 < (c.gold_spent ?? 0);
+            let silver = 0 < (c.silver_spent ?? 0);
+            let ticketVariant = (gold && silver) ? "mixed" : (gold ? "gold" : "silver");
+            let amount = ((c.total_tickets ?? 0) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 });
+            html += "<div class=\"" + ("npc-row " + rankClass).trim() + "\">";
+            html += "<span class=\"" + ("npc-rank " + rankClass).trim() + "\">" + (i + 1) + "</span>";
+            html += "<div class=\"npc-row-user\">" + this.userLinkHtml({ ...c.user, id: c.user?.id ?? c.user_id }, base) + "</div>";
+            html += "<span class=\"npc-ticket-pill\" translate=\"no\">";
+            html += this.iconHtml("ticket", ticketVariant);
+            html += "<span class=\"npc-amount\">" + amount + "</span></span></div>";
+        });
+        html += "</div></div>";
+        return html;
+    }
+
+    buildGenreAndTagsHtml() {
+        let groups = [];
+
+        let genres = this.genre || [];
+        if (0 < genres.length) {
+            // let chips = genres.map(g => "<a href=\"https://wtr-lab.com/" + this.locale + "/novel-list?genre=" + g.id +
+            let chips = genres.map(g => "<a href=\"/novel-list?genre=" + g.id +
+                "\"><span class=\"tag-chip\">" + this.esc(g.title.toLowerCase()) + "</span></a>").join("");
+            groups.push(this.tagGroupHtml("Genre", genres.length, chips));
+        }
+
+        let byCategory = new Map();
+        for (let tag of (this.tags || [])) {
+            if (!byCategory.has(tag.category_id)) {
+                byCategory.set(tag.category_id, { name: tag.category_name, tags: [] });
+            }
+            byCategory.get(tag.category_id).tags.push(tag);
+        }
+        for (let id of [...byCategory.keys()].sort((a, b) => a - b)) {
+            let category = byCategory.get(id);
+            let isProtagonist = category.name === "Protagonist Archetypes";
+            let items = category.tags.map(tag => {
+                let label = tag.title;
+                if (isProtagonist) {
+                    let stripped = label.replace(/\s+Protagonist$/, "");
+                    label = (stripped !== "") ? stripped : label;
                 }
-            }
-
-            if (!names) { unmatched.push(tw.join(" ")); continue; }
-
-            const keep = all.filter(t => CUSTOM.has(t));
-            el.setAttribute("class", [...new Set([...keep, ...names])].join(" "));
+                let featured = { "Male Protagonist": "male-pro", "Female Protagonist": "female-pro" }[tag.title];
+                let featuredRank = { "male-pro": 0, "female-pro": 1 }[featured] ?? 2;
+                return { id: tag.id, label: label, featured: featured, featuredRank: featuredRank };
+            });
+            items.sort((a, b) => (a.featuredRank - b.featuredRank) || a.label.localeCompare(b.label)); 
+            let chips = items.map(t => {
+                let cls = t.featured ? "tag-chip-featured " + t.featured : "tag-chip";
+                // return "<a href=\"https://wtr-lab.com/" + this.locale + "/novel-finder?ti=" + t.id +
+                return "<a href=\"/novel-finder?ti=" + t.id +
+                    "\"><span class=\"" + cls + "\">" + this.esc(t.label) + "</span></a>";
+            }).join("");
+            groups.push(this.tagGroupHtml(category.name, items.length, chips));
         }
 
-        if (unmatched.length) {
-            console.warn("Unmatched Tailwind sets:", [...new Set(unmatched)]);
+        if (groups.length === 0) {
+            return "";
         }
+        let html = "<div class=\"section-header\"><span class=\"section-title\">Genre &amp; Tags</span></div>";
+        html += "<div class=\"rounded-lg info-card\">" + groups.join("") + "</div>";
+        return html;
+    }
 
-        // Insert "Chapters", "Characters" and "Source" rows after the 4th child of the first info-card
-        const infoCard = node.querySelector(".info-card");
-        if (infoCard) {
-            const doc = node.ownerDocument;
+    tagGroupHtml(name, count, chipsHtml) {
+        let html = "<div class=\"tag-group\"><div class=\"tag-group-title\"><span>" + this.esc(name) + "</span>";
+        html += "<span class=\"tag-group-count\">" + count + "</span></div>" + chipsHtml + "</div>";
+        return html;
+    }
 
-            const makeRow = (label, value, format = false) => {
-                const row = doc.createElement("div");
-                row.className = "info-row";
-
-                const labelEl = doc.createElement("span");
-                labelEl.className = "info-label";
-                labelEl.textContent = label;
-
-                const valueEl = doc.createElement("div");
-                valueEl.className = "info-value";
-                const valueSpan = doc.createElement("span");
-                valueSpan.textContent = format ? this.formatNumber(value) : String(value ?? "");
-                valueEl.appendChild(valueSpan);
-
-                row.append(labelEl, valueEl);
-                return row;
-            };
-
-            const chaptersRow = makeRow("Chapters", this.chapters, true);
-            const charactersRow = makeRow("Characters", this.characters, true);
-            const sourceRow = makeRow("Source", this.source); // plain text, no number formatting
-
-            const ref = infoCard.children[3]; // 4th child element
-            if (ref) {
-                ref.after(chaptersRow, charactersRow, sourceRow); // inserted in this order
-            } else {
-                infoCard.append(chaptersRow, charactersRow, sourceRow);
-            }
+    // inline SVG icons, ticket gradients are defined inside each icon with unique ids
+    iconHtml(type, variant) {
+        if (type === "patreon") {
+            return "<svg viewBox=\"0 0 24 24\" width=\"20\" height=\"20\" class=\"icon user-badge-icon text-" + variant + "\">" +
+                "<path d=\"M22.957 7.21c-.004-3.064-2.391-5.576-5.191-6.482-3.478-1.125-8.064-.962-11.384.604C2.357 3.231 1.093 7.391 1.046 11.54c-.039 3.411.302 12.396 5.369 12.46 3.765.047 4.326-4.804 6.068-7.141 1.24-1.662 2.836-2.132 4.801-2.618 3.376-.836 5.678-3.501 5.673-7.031\"></path></svg>";
         }
+        if (type === "crown") {
+            return "<svg viewBox=\"0 -960 960 960\" width=\"18\" height=\"18\" class=\"icon patrons-crown text-ticket-gold\">" +
+                "<path d=\"M200-160v-80h560v80zm0-140-51-321q-2 0-4.5.5t-4.5.5q-25 0-42.5-17.5T80-680t17.5-42.5T140-740t42.5 17.5T200-680q0 7-1.5 13t-3.5 11l125 56 125-171q-11-8-18-21t-7-28q0-25 17.5-42.5T480-880t42.5 17.5T540-820q0 15-7 28t-18 21l125 171 125-56q-2-5-3.5-11t-1.5-13q0-25 17.5-42.5T820-740t42.5 17.5T880-680t-17.5 42.5T820-620q-2 0-4.5-.5t-4.5-.5l-51 321zm68-80h424l26-167-105 46-133-183-133 183-105-46zm212 0\"></path></svg>";
+        }
+        // ticket: gold = color-2, silver = color-3, mixed = color-4
+        let stops = {
+            gold: [2, [["0", "#f12711"], ["1", "#f5af19"]]],
+            silver: [3, [["0", "#7f8c8d"], ["1", "#bdc3c7"]]],
+            mixed: [4, [["0", "#f12711"], ["0.5", "#f5af19"], ["0.5", "#7f8c8d"], ["1", "#bdc3c7"]]]
+        }[variant] ?? [3, [["0", "#7f8c8d"], ["1", "#bdc3c7"]]];
+        let gradientId = "color-" + stops[0] + "-" + (this.iconCounter++);
+        let html = "<svg viewBox=\"0 -960 960 960\" width=\"24\" height=\"24\" class=\"icon label-ticket-icon npc-icon\">";
+        html += "<defs><linearGradient id=\"" + gradientId + "\">";
+        for (let [offset, color] of stops[1]) {
+            html += "<stop offset=\"" + offset + "\" stop-color=\"" + color + "\"></stop>";
+        }
+        html += "</linearGradient></defs>";
+        html += "<path fill=\"url(#" + gradientId + ")\" d=\"M160-160q-33 0-56.5-23.5T80-240v-135q0-11 7-19t18-10q24-8 39.5-29t15.5-47-15.5-47-39.5-29q-11-2-18-10t-7-19v-135q0-33 23.5-56.5T160-800h640q33 0 56.5 23.5T880-720v135q0 11-7 19t-18 10q-24 8-39.5 29T800-480t15.5 47 39.5 29q11 2 18 10t7 19v135q0 33-23.5 56.5T800-160z\"></path>";
+        html += "<path fill=\"#ffffff\" d=\"M332.472-290.32c-17.915 0-30.648-7.98-38.199-23.97-7.553-15.99-5.708-30.82 5.532-44.53l116.97-142.25v-126.46H395.7q-8.958 0-15.017-6.06c-4.04-4.04-6.06-9.05-6.06-15.02 0-5.98 2.02-10.96 6.06-15.02 4.04-4.02 9.044-6.05 15.017-6.05h168.605c5.97 0 10.975 2.03 15.014 6.05 4.04 4.06 6.061 9.04 6.061 15.02 0 5.97-2.021 10.98-6.061 15.02q-6.059 6.06-15.014 6.06h-21.076v126.46l116.968 142.25c11.238 13.71 13.084 28.54 5.532 44.53-7.549 15.99-20.284 23.97-38.198 23.97zm42.151-63.23H585.38l-71.658-84.31h-67.441z\"></path></svg>";
+        return html;
     }
 
     formatNumber(value) {
