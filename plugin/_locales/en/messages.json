@@ -307,6 +307,10 @@
 		"message": "Cover Image URL:",
 		"description": "Label for input to give cover image as URL"
 	},
+	"__MSG_label_Access_Token__": {
+		"message": "Access Token:",
+		"description": "Label for input an access token for login on some websites"
+	},
 	"__MSG_label_Create_Epub_3__": {
 		"message": "Create EPUB 3",
 		"description": "Label for checkbox to choose between EPUB 2 and 3"
@@ -563,6 +567,10 @@
 		"message": "Disable WebP Image Format Compatibility Warning",
 		"description": "Label for checkbox to disable warnings that WebP format images may not render in epub viewers"
 	},
+    "__MSG_label_Disable_Chapter_Loading_Warning__": {
+    	"message": "Disable Chapter Tab Loading Warning",
+    	"description": "Label for checkbox to disable warnings when loading a parser using ChapterTabLoading"
+    },
 	"__MSG_label_Mark_Only_Chapters_In_Epub_As_Downloaded__": {
 		"message": "Mark only chapters found in the Library EPUB as downloaded",
 		"description": "Label for checkbox. When ticked, only chapters that are actually in the EPUB stored in the Library are marked as previously downloaded, instead of every chapter up to the last one."

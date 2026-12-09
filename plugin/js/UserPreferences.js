@@ -133,6 +133,7 @@ class UserPreferences { // eslint-disable-line no-unused-vars
         this.markOnlyChaptersInEpubAsDownloaded = this.addPreference("markOnlyChaptersInEpubAsDownloaded", "markOnlyChaptersInEpubAsDownloadedCheckbox", false);
         this.replaceChaptersInLibraryEpub = this.addPreference("replaceChaptersInLibraryEpub", "replaceChaptersInLibraryEpubCheckbox", false);
         this.refreshInformationPageInLibrary = this.addPreference("refreshInformationPageInLibrary", "refreshInformationPageInLibraryCheckbox", false);
+        this.disableChapterTabLoadingWarning = this.addPreference("disableChapterTabLoadingWarning", "disableChapterTabLoadingWarningCheckbox", false);
 
         document.getElementById("themeColorTag").addEventListener("change", UserPreferences.SetTheme);
     }

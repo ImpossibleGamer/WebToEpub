@@ -156,6 +156,10 @@
                     </td>
                     <td rowspan="2">   <img id="sampleCoverImg" /></td>
                 </tr>
+                <tr id="accessTokenSection" hidden="true">
+                    <td>__MSG_label_Access_Token__</td>
+                    <td><input id="accessTokenInput" type="text" name="accessTokenInput" ></td>
+                </tr>
             </table>
 
             <div class="progressSection">
@@ -464,6 +468,10 @@
                       <td><input id="disableWebpImageFormatErrorCheckbox" type="checkbox" name="disableWebpImageFormatErrorCheckbox" value="false"></td>
                       <td>__MSG_label_Disable_Webp_Image_Format_Error__</td>
                     </tr>
+                    <tr>
+                        <td><input id="disableChapterTabLoadingWarningCheckbox" type="checkbox" name="disableChapterTabLoadingWarningCheckbox" value="false"></td>
+                        <td>__MSG_label_Disable_Chapter_Loading_Warning__</td>
+                    </tr>
                     <tr id="markOnlyChaptersInEpubAsDownloadedRow">
                         <td><input id="markOnlyChaptersInEpubAsDownloadedCheckbox" type="checkbox" name="markOnlyChaptersInEpubAsDownloadedCheckbox" value="false"></td>
                         <td>__MSG_label_Mark_Only_Chapters_In_Epub_As_Downloaded__</td>
@@ -471,7 +479,6 @@
                     <tr id="replaceChaptersInLibraryEpubRow">
                         <td><input id="replaceChaptersInLibraryEpubCheckbox" type="checkbox" name="replaceChaptersInLibraryEpubCheckbox" value="false"></td>
                         <td>__MSG_label_Replace_Existing_Chapters_In_Library_Epub__</td>
-                    </tr>
                     <tr id="writeErrorHistoryToFileRow">
                         <td><input id="writeErrorHistoryToFileCheckbox" type="checkbox" name="writeErrorHistoryToFileCheckbox" value="false"></td>
                         <td>__MSG_label_Write_Error_History_To_File__</td>

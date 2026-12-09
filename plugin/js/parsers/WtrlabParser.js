@@ -1176,8 +1176,8 @@ class WtrlabParser extends Parser {
 
         return this.buildChapter(json, url);
     }
-
-    isCustomError(response) {
+    
+    isCustom200Error(response) {
         if (response.json?.code == "CHAPTER_LOCKED") {
             return true;
         }
@@ -1190,7 +1190,7 @@ class WtrlabParser extends Parser {
         return false;
     }
 
-    setCustomErrorResponse(url, wrapOptions, checkedresponse) {
+    setCustom200ErrorResponse(url, wrapOptions, checkedresponse) {
         if (checkedresponse.json?.code == "CHAPTER_LOCKED") {
             let newresp = {};
             newresp.wrapOptions = wrapOptions;
