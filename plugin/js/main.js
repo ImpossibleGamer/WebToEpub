@@ -212,9 +212,15 @@ var main = (function() {
         try {
             parser.onStartCollecting();
             await (refreshOnly ? parser.fetchStyleSheetImages() : parser.fetchContent());
-            if (!refreshOnly && parser.requiresChapterSelection() && !hasPackableWebPage()) {
+            if (!refreshOnly && parser.requiresChapterSelection()
+                && ![...parser.getPagesToFetch().values()].some(page =>
+                    page.isIncludeable && page.rawDom != null && page.error == null)) {
                 util.resetSleepController();
-                ErrorLog.showErrorMessage(UIText.Error.noChaptersFetched);
+                if (util.isNullOrEmpty(ErrorLog.dumpHistory())) {
+                    ErrorLog.showErrorMessage(UIText.Error.noChaptersFetched);
+                } else {
+                    ErrorLog.showLogToUser();
+                }
                 return;
             }
             content = await packEpub(metaInfo);
@@ -261,10 +267,6 @@ var main = (function() {
             && userPreferences.addInformationPage.value
             && (parser.getInformationEpubItemChildNodes !== undefined)
             && await Library.LibStoryHasInformationPage(document.getElementById("startingUrlInput").value);
-    }
-
-    function hasPackableWebPage() {
-        return [...parser.getPagesToFetch().values()].some(p => parser.isWebPagePackable(p));
     }
 
     function replaceLibAddToLibrary() {
