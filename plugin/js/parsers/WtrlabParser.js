@@ -37,12 +37,6 @@ class WtrlabParser extends Parser {
         "    line-height: 1.5;\r"+
         "    font-weight: 600;\r"+
         "}\r"+
-        ".desc-toggle-row {\r"+
-        "    display: flex;\r"+
-        "    align-items: center;\r"+
-        "    justify-content: space-between;\r"+
-        "    margin-bottom: 8px;\r"+
-        "}\r"+
         ".author-novels {\r"+
         "    margin-bottom: 12px;\r"+
         "}\r"+
@@ -89,71 +83,6 @@ class WtrlabParser extends Parser {
         "}\r"+
         ".related-link:hover .related-rank {\r"+
         "    color: rgba(66, 136, 201, .5);\r"+
-        "}\r"+
-        ".header-actions {\r"+
-        "    display: flex;\r"+
-        "    gap: 4px;\r"+
-        "}\r"+
-        ".header-btn {\r"+
-        "    display: inline-flex;\r"+
-        "    align-items: center;\r"+
-        "    justify-content: center;\r"+
-        "    flex-shrink: 0;\r"+
-        "    height: 28px;\r"+
-        "    gap: 4px;\r"+
-        "    margin-left: 8px;\r"+
-        "    padding-left: 10px;\r"+
-        "    padding-right: 10px;\r"+
-        "    font-size: .8rem;\r"+
-        "    font-weight: 500;\r"+
-        "    white-space: nowrap;\r"+
-        "    cursor: pointer;\r"+
-        "    user-select: none;\r"+
-        "    outline-style: none;\r"+
-        "    background-clip: padding-box;\r"+
-        "    border: 1px solid #d4dadb;\r"+
-        "    border-radius: .32rem;\r"+
-        "    background-color: #fff;\r"+
-        "    transition-property: all;\r"+
-        "    transition-timing-function: cubic-bezier(.4, 0, .2, 1);\r"+
-        "    transition-duration: 150ms;\r"+
-        "}\r"+
-        ".header-btn:hover {\r"+
-        "    background-color: #dee6ed;\r"+
-        "    color: #1b1d23;\r"+
-        "}\r"+
-        ".header-btn[aria-expanded=\"true\"] {\r"+
-        "    background-color: #dee6ed;\r"+
-        "    color: #1b1d23;\r"+
-        "}\r"+
-        ".header-btn:focus-visible {\r"+
-        "    border-color: #4288c9;\r"+
-        "    box-shadow: 0 0 0 3px rgba(66, 136, 201, .5);\r"+
-        "}\r"+
-        ".header-btn:disabled {\r"+
-        "    pointer-events: none;\r"+
-        "    opacity: .5;\r"+
-        "}\r"+
-        ".header-btn[aria-invalid=\"true\"] {\r"+
-        "    border-color: #dc3545;\r"+
-        "    box-shadow: 0 0 0 3px rgba(220, 53, 69, .2);\r"+
-        "}\r"+
-        ".header-btn svg {\r"+
-        "    pointer-events: none;\r"+
-        "    flex-shrink: 0;\r"+
-        "}\r"+
-        ".header-btn svg:not([class*=\"size-\"]) {\r"+
-        "    width: 14px;\r"+
-        "    height: 14px;\r"+
-        "}\r"+
-        ".header-btn:has([data-icon=\"inline-end\"]) {\r"+
-        "    padding-right: 6px;\r"+
-        "}\r"+
-        ".header-btn:has([data-icon=\"inline-start\"]) {\r"+
-        "    padding-left: 6px;\r"+
-        "}\r"+
-        "[data-slot=\"button-group\"] .header-btn {\r"+
-        "    border-radius: .4rem;\r"+
         "}\r"+
         ".info-card {\r"+
         "    border: 1px solid #d4dadb;\r"+
@@ -420,13 +349,6 @@ class WtrlabParser extends Parser {
         "}\r"+
         ".desc-wrap {\r"+
         "    font-size: 14px;\r"+
-        "}\r"+
-        ".desc-wrap .swap {\r"+
-        "    cursor: pointer;\r"+
-        "    z-index: 2;\r"+
-        "    font-weight: 700;\r"+
-        "    text-decoration: underline;\r"+
-        "    position: relative;\r"+
         "}\r"+
         ".series-list .description p {\r"+
         "    margin-bottom: 4px;\r"+
@@ -1198,7 +1120,17 @@ class WtrlabParser extends Parser {
             newresp.response.url = this.PostToUrl(checkedresponse.response.url, JSON.parse(wrapOptions.fetchOptions.body));
             newresp.response.status = 999;
             newresp.response.retryDelay = [];
-            newresp.errorMessage = "Fetch of URL '"+newresp.response.url+"' failed.\nThe Chapter isn't Ai translated.";
+            newresp.errorMessage = "Fetch of URL '"+newresp.response.url+"' failed.\nThis chapter is Locked.";
+            return newresp;
+        }
+        if (checkedresponse.json?.code == "CHAPTER_NOT_RELEASED") {
+            let newresp = {};
+            newresp.wrapOptions = wrapOptions;
+            newresp.response = {};
+            newresp.response.url = this.PostToUrl(checkedresponse.response.url, JSON.parse(wrapOptions.fetchOptions.body));
+            newresp.response.status = 999;
+            newresp.response.retryDelay = [];
+            newresp.errorMessage = "Fetch of URL '"+newresp.response.url+"' failed.\nThis chapter is waiting for translation release.";
             return newresp;
         }
         if (checkedresponse.json.requireTurnstile || checkedresponse.json.code == 1401) {
