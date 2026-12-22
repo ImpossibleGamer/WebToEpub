@@ -154,7 +154,12 @@
                         <input id="coverImageUrlInput" style="width: 68%;" type="text" name="coverImageUrlInput">
                         <button id="clearCoverImageUrlButton">__MSG_button_Clear_Url__</button>
                     </td>
-                    <td rowspan="2">   <img id="sampleCoverImg" /></td>
+                    <td rowspan="2">
+                        <div id="sampleCoverImgContainer">
+                            <img id="sampleCoverImg" />
+                            <div id="sampleCoverImgDimensions"></div>
+                        </div>
+                    </td>
                 </tr>
                 <tr id="accessTokenSection" hidden="true">
                     <td>__MSG_label_Access_Token__</td>

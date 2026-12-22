@@ -227,12 +227,24 @@ button {
     max-width: 648px;
 }
 
-#coverUrlSection img {
-    max-height: 142px;
-    max-width: 107px;
+#coverUrlSection #sampleCoverImgContainer {
     position: absolute;
     top: 12px;
     right: 6%;
+    text-align: center;
+}
+
+#coverUrlSection #sampleCoverImg {
+    display: block;
+    max-height: 138px;
+    max-width: 103.5px;
+    position: static;
+    margin: 0 auto;
+}
+
+#coverUrlSection #sampleCoverImgDimensions {
+    text-align: center;
+    white-space: nowrap;
 }
 
 .LibCover {

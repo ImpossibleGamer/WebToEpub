@@ -146,16 +146,41 @@ class CoverImageUI { // eslint-disable-line no-unused-vars
         return document.getElementById("sampleCoverImg");
     }
 
+    /** Update the displayed dimensions of the sample cover image.
+    * @public
+    */
+    static updateSampleCoverImgDimensions() {
+        let sampleImg = CoverImageUI.getSampleCoverImg();
+        let dimensions = document.getElementById("sampleCoverImgDimensions");
+
+        if (sampleImg.naturalWidth > 0 && sampleImg.naturalHeight > 0) {
+            dimensions.textContent = `${sampleImg.naturalWidth} x ${sampleImg.naturalHeight} px`;
+        } else {
+            dimensions.textContent = "";
+        }
+    }
+
+
     /** set URL of image to use for cover, or NULL if no cover
     * @public
     */
     static setCoverImageUrl(url) {
         let inputUrl = CoverImageUI.getCoverImageUrlInput();
+        let sampleImg = CoverImageUI.getSampleCoverImg();
+
         if (inputUrl.onchange == null) {
             inputUrl.onchange = CoverImageUI.showSampleImg;
         }
+
+        sampleImg.onload = CoverImageUI.updateSampleCoverImgDimensions;
+
+        sampleImg.onerror = () => {
+            document.getElementById("sampleCoverImgDimensions").textContent = "";
+        };
+
         inputUrl.value = url;
-        CoverImageUI.getSampleCoverImg().src = url;
+        document.getElementById("sampleCoverImgDimensions").textContent = "";
+        sampleImg.src = url;
     }
 
     /** @private */
